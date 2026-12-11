@@ -47,8 +47,8 @@ from typing import (
     get_type_hints,
 )
 
-import more_itertools
 import meteorjson as orjson
+import more_itertools
 import typeguard
 
 import py_avro_schema._typing
@@ -182,7 +182,7 @@ class Option(enum.Flag):
 JSON_OPTIONS = [opt for opt in Option if opt.name and opt.name.startswith("JSON_")]
 
 
-_SCHEMA_CLASSES = []
+_SCHEMA_CLASSES: list[type] = []
 
 
 def register_schema(cls: type | None = None, *, priority: int = 0):
