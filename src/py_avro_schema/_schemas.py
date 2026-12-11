@@ -48,7 +48,7 @@ from typing import (
 )
 
 import more_itertools
-import orjson
+import meteorjson as orjson
 import typeguard
 
 import py_avro_schema._typing
