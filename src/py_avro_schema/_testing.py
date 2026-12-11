@@ -19,7 +19,7 @@ import difflib
 from typing import Dict, List, Type, Union
 
 import avro.schema  # type: ignore
-import orjson
+import meteorjson as orjson
 
 import py_avro_schema._schemas
 

@@ -26,7 +26,7 @@ import importlib.metadata
 from typing import Optional, Type
 
 import memoization
-import orjson
+import meteorjson as orjson
 
 from py_avro_schema._schemas import (
     JSON_OPTIONS,
