@@ -14,7 +14,7 @@ import json
 from typing import TypedDict
 
 import avro.schema
-import orjson
+import meteorjson as orjson
 
 import py_avro_schema as pas
 from py_avro_schema._alias import register_type_alias, register_type_aliases
