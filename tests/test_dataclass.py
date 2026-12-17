@@ -972,3 +972,37 @@ def test_deterministic_defaults_timestamp():
         ],
     }
     assert_schema(PyType, expected, options=pas.Option.DETERMINISTIC_DEFAULTS)
+
+
+def test_string_annotations():
+    from tests.models.forward import PyDataclass
+
+    expected = {
+        "type": "record",
+        "name": "PyDataclass",
+        "fields": [
+            {
+                "name": "kind",
+                "type": ["null", {"type": "enum", "name": "PyEnum", "symbols": ["a"], "default": "a"}],
+                "default": None,
+            },
+            {
+                "name": "child",
+                "type": [
+                    "null",
+                    {
+                        "type": "record",
+                        "name": "PyChild",
+                        "fields": [{"name": "name", "type": ["null", "string"], "default": None}],
+                    },
+                ],
+                "default": None,
+            },
+            {
+                "name": "children",
+                "type": {"type": "array", "items": "PyChild"},
+                "default": [],
+            },
+        ],
+    }
+    assert_schema(PyDataclass, expected)

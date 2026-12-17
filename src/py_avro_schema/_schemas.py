@@ -1316,6 +1316,12 @@ class DataclassSchema(RecordSchema):
         """
         super().__init__(py_type, namespace=namespace, options=options, processing=processing)
         py_type = _type_from_annotated(py_type)
+        # A dataclass field keeps a string annotation as written, e.g., a forward reference or any annotation of a
+        # module using ``from __future__ import annotations``. Fall back to the field types if a name does not resolve.
+        try:
+            self.type_hints = get_type_hints(py_type, include_extras=True)
+        except NameError:
+            self.type_hints = {}
         self.py_fields = dataclasses.fields(py_type)
         self.record_fields = [self._record_field(field) for field in self.py_fields]
 
@@ -1333,7 +1339,8 @@ class DataclassSchema(RecordSchema):
                 and (_UUID_PATTERN.match(default) or is_valid_datetime(default))
             ):
                 default = ""
-        aliases, actual_type = get_field_aliases_and_actual_type(py_field.type)  # type: ignore
+        py_field_type = self.type_hints.get(py_field.name, py_field.type)
+        aliases, actual_type = get_field_aliases_and_actual_type(py_field_type)  # type: ignore
         field_obj = RecordField(
             py_type=actual_type,  # type: ignore
             name=py_field.name,
