@@ -22,6 +22,24 @@ Supported data types
 Compound types/structures
 -------------------------
 
+Stable Avro names
+~~~~~~~~~~~~~~~~~
+
+Records and enums use the Python class name by default. A generated class can declare
+an unannotated ``__avro_name__`` to keep its Avro name stable across API versions.
+The namespace still follows the usual namespace options.
+Use ``Option.NO_DOC`` if generated dataclass docstrings also contain versioned names.
+
+.. code-block:: python
+
+   class Ship_2026_04_01:
+       __avro_name__ = "Ship"
+       name: str
+
+Recursive references and collection wrappers use the same name. Subclasses must
+declare their own override. If two different classes share a full name in one
+schema and either declares an override, generation raises ``ValueError``.
+
 
 :func:`dataclasses.dataclass`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

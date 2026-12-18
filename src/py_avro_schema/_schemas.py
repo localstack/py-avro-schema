@@ -27,6 +27,7 @@ import re
 import sys
 import types
 import uuid
+from contextvars import ContextVar
 from enum import StrEnum
 from typing import (
     TYPE_CHECKING,
@@ -209,6 +210,14 @@ def register_schema(cls: type | None = None, *, priority: int = 0):
     return _wrapper if not cls else _wrapper(cls)
 
 
+def avro_name(cls: Type) -> str:
+    """A subclass must opt in explicitly, even when its base has a stable name."""
+    return vars(cls).get("__avro_name__", cls.__name__)
+
+
+_name_owners: ContextVar[Optional[dict[str, Type]]] = ContextVar("_name_owners", default=None)
+
+
 def schema(
     py_type: Type,
     namespace: Optional[str] = None,
@@ -229,14 +238,17 @@ def schema(
     """
     if names is None:
         names = []
-    schema_obj = _schema_obj(py_type, namespace=namespace, options=options, processing=processing)
-    schema_data = schema_obj.data(names=names)
-    return schema_data
+    token = _name_owners.set({})
+    try:
+        schema_obj = _schema_obj(py_type, namespace=namespace, options=options, processing=processing)
+        return schema_obj.data(names=names)
+    finally:
+        _name_owners.reset(token)
 
 
 def _fullname_for_forward_ref(py_type: Type, namespace: Optional[str], options: Option) -> str:
     """Computes the fully-qualified name to be used in a ForwardRef ot break cycles."""
-    name = py_type.__name__
+    name = avro_name(py_type)
     if namespace is None and Option.NO_AUTO_NAMESPACE not in options:
         module = inspect.getmodule(py_type)
         if module and module.__name__ != "builtin":
@@ -458,7 +470,7 @@ class StrSubclassSchema(Schema):
 
     def data(self, names: NamesType) -> JSONObj:
         """Return the schema data"""
-        fullname = self.py_type.__name__
+        fullname = avro_name(self.py_type)
         if self.namespace:
             fullname = f"{self.namespace}.{fullname}"
         return {
@@ -1063,7 +1075,12 @@ class NamedSchema(Schema):
         """
         super().__init__(py_type, namespace=namespace, options=options, processing=processing)
         py_type = _type_from_annotated(py_type)
-        self.name = py_type.__name__
+        self.name = avro_name(py_type)
+        # Check while building the tree. A repeated list/map wrapper can skip rendering its items entirely.
+        if (owners := _name_owners.get()) is not None:
+            other = owners.setdefault(self.fullname, py_type)
+            if other is not py_type and ("__avro_name__" in vars(other) or "__avro_name__" in vars(py_type)):
+                raise ValueError(f"Avro name collision for {self.fullname}: {other} and {py_type}")
 
     def __str__(self):
         """Human rendering of the schema"""
@@ -1689,7 +1706,7 @@ def _avro_name_for_type(py_type: Type) -> str:
     origin = get_origin(py_type)
     args = get_args(py_type)
     if inspect.isclass(py_type):
-        if not (name := py_type.__name__):
+        if not (name := avro_name(py_type)):
             raise TypeNotSupportedError(
                 f"Cannot generate a wrapper record name for Python type {py_type}: empty class name"
             )
