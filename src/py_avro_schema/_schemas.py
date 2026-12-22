@@ -983,6 +983,8 @@ class UnionSchema(Schema):
         of TypedDict instances, as they are just regular dicts.
         Same for sequences like List and Set, we would have to scan them to know all the runtime types of the values
         they contain.
+        Such a type is therefore only accepted as the single member of the Union, next to ``None`` and to the markers
+        for a missing TypedDict field, which never need to be told apart from it.
         :param args: list of types of the Union
         :return: None
         :raises: TypeError if the Union types are invalid
@@ -990,19 +992,19 @@ class UnionSchema(Schema):
         if str in args and bytes in args:
             raise TypeError("Avro does not support Union of types bytes and string")
 
-        if type(None) not in args and TDMissingMarker not in args:
-            if any(
-                # Enum is treated as a Sequence
-                not EnumSchema.handles_type(arg)
-                and (
-                    is_typeddict(arg)
-                    or SequenceSchema.handles_type(arg)
-                    or DictSchema.handles_type(arg)
-                    or SetSchema.handles_type(arg)
-                )
-                for arg in args
-            ):
-                raise TypeError(f"Union of types {args} is not supported. Python cannot detect proper type at runtime")
+        members = [arg for arg in args if arg not in (type(None), TDMissingMarker, BytesTDMissingMarker)]
+        if len(members) > 1 and any(
+            # Enum is treated as a Sequence
+            not EnumSchema.handles_type(arg)
+            and (
+                is_typeddict(arg)
+                or SequenceSchema.handles_type(arg)
+                or DictSchema.handles_type(arg)
+                or SetSchema.handles_type(arg)
+            )
+            for arg in members
+        ):
+            raise TypeError(f"Union of types {args} is not supported. Python cannot detect proper type at runtime")
 
     def data(self, names: NamesType) -> JSONType:
         """Return the schema data"""

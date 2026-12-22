@@ -213,6 +213,58 @@ def test_union_typed_dict_error():
         py_avro_schema._schemas.schema(py_type)
 
 
+def test_optional_union_typed_dict_error():
+    class PyType(TypedDict):
+        var: str
+
+    class PyType2(TypedDict):
+        var: str
+
+    py_type = Union[PyType, PyType2, None]
+    with pytest.raises(TypeError, match="Python cannot detect proper type at runtime"):
+        py_avro_schema._schemas.schema(py_type)
+
+
+@pytest.mark.parametrize("other_type", [str, list[str], dict[str, str]])
+def test_optional_union_typed_dict_and_other_type_error(other_type):
+    class PyType(TypedDict):
+        var: str
+
+    py_type = Union[PyType, other_type, None]
+    with pytest.raises(TypeError, match="Python cannot detect proper type at runtime"):
+        py_avro_schema._schemas.schema(py_type)
+
+
+def test_non_total_typed_dict_field_union_error():
+    class PyType(TypedDict):
+        var: str
+
+    class PyType2(TypedDict):
+        var: str
+
+    class PyTypeOuter(TypedDict, total=False):
+        field: PyType | PyType2
+        optional_field: PyType | str | None
+
+    with pytest.raises(TypeError, match="Python cannot detect proper type at runtime"):
+        py_avro_schema._schemas.schema(PyTypeOuter, options=pas.Option.MARK_NON_TOTAL_TYPED_DICTS)
+
+
+def test_non_total_typed_dict_field_single_member():
+    class PyType(TypedDict):
+        var: str
+
+    class PyTypeOuter(TypedDict, total=False):
+        record: PyType
+        optional_record: PyType | None
+        items: list[str]
+        optional_items: list[str] | None
+        mapping: dict[str, str] | None
+        payload: bytes | None
+
+    py_avro_schema._schemas.schema(PyTypeOuter, options=pas.Option.MARK_NON_TOTAL_TYPED_DICTS)
+
+
 class SiblingInner(TypedDict):
     x: str
 
